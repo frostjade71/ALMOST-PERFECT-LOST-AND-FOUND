@@ -2,12 +2,12 @@ const { createClient } = require('@supabase/supabase-js');
 const path = require('path');
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY; // service_role key - bypasses RLS
 
 console.log('Supabase Storage init - URL:', SUPABASE_URL ? 'SET' : 'MISSING');
-console.log('Supabase Storage init - KEY:', SUPABASE_ANON_KEY ? 'SET (length: ' + SUPABASE_ANON_KEY.length + ')' : 'MISSING');
+console.log('Supabase Storage init - SERVICE KEY:', SUPABASE_SERVICE_KEY ? 'SET (length: ' + SUPABASE_SERVICE_KEY.length + ')' : 'MISSING');
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
 const BUCKET = 'item-images';
 
