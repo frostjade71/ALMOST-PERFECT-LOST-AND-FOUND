@@ -9,11 +9,11 @@ from PIL import Image
 try:
     import cv2  # type: ignore
     import faiss  # type: ignore
-    from ultralytics import YOLO  # type: ignore
-    import torch  # type: ignore
+    import onnxruntime as ort # type: ignore
     import torchvision.models as models  # type: ignore
     import torchvision.transforms as transforms  # type: ignore
 except ImportError:
+    pass
     pass
 
 class AIEngine:
@@ -80,34 +80,44 @@ class AIEngine:
             "unknown": ["visual pattern", "object shape", "color texture"]
         }
 
+        # COCO Class Dictionary for ONNX decoding
+        self.COCO_NAMES = {
+            0: 'person', 1: 'bicycle', 2: 'car', 3: 'motorcycle', 4: 'airplane', 5: 'bus', 6: 'train', 
+            7: 'truck', 8: 'boat', 9: 'traffic light', 10: 'fire hydrant', 11: 'stop sign', 12: 'parking meter', 
+            13: 'bench', 14: 'bird', 15: 'cat', 16: 'dog', 17: 'horse', 18: 'sheep', 19: 'cow', 20: 'elephant', 
+            21: 'bear', 22: 'zebra', 23: 'giraffe', 24: 'backpack', 25: 'umbrella', 26: 'handbag', 27: 'tie', 
+            28: 'suitcase', 29: 'frisbee', 30: 'skis', 31: 'snowboard', 32: 'sports ball', 33: 'kite', 
+            34: 'baseball bat', 35: 'baseball glove', 36: 'skateboard', 37: 'surfboard', 38: 'tennis racket', 
+            39: 'bottle', 40: 'wine glass', 41: 'cup', 42: 'fork', 43: 'knife', 44: 'spoon', 45: 'bowl', 
+            46: 'banana', 47: 'apple', 48: 'sandwich', 49: 'orange', 50: 'broccoli', 51: 'carrot', 52: 'hot dog', 
+            53: 'pizza', 54: 'donut', 55: 'cake', 56: 'chair', 57: 'couch', 58: 'potted plant', 59: 'bed', 
+            60: 'dining table', 61: 'toilet', 62: 'tv', 63: 'laptop', 64: 'mouse', 65: 'remote', 66: 'keyboard', 
+            67: 'cell phone', 68: 'microwave', 69: 'oven', 70: 'toaster', 71: 'sink', 72: 'refrigerator', 
+            73: 'book', 74: 'clock', 75: 'vase', 76: 'scissors', 77: 'teddy bear', 78: 'hair drier', 79: 'toothbrush'
+        }
+
         # Try loading custom model first
         models_dir = os.path.join(os.path.dirname(__file__), 'models')
-        custom_model_path = os.path.join(models_dir, 'unified_best.pt')
+        custom_model_path = os.path.join(models_dir, 'unified_best.onnx')
         
         self.custom_detector = None
         if os.path.exists(custom_model_path):
             print(f"Loading Custom Model: {custom_model_path}")
             try:
-                self.custom_detector = YOLO(custom_model_path)
-                if self.device == "cuda":
-                    self.custom_detector.to("cuda")
-                    self.custom_detector.model.half()
-                print("✅ Custom YOLOv8 model loaded successfully")
+                self.custom_detector = ort.InferenceSession(custom_model_path, providers=['CPUExecutionProvider'])
+                print("✅ Custom ONNX model loaded successfully")
             except Exception as e:
                 print(f"❌ Error loading custom model: {e}")
                 self.custom_detector = None
         
         # Always load COCO model for hybrid detection
-        print(f"Loading COCO YOLOv8n model (Plug-and-Play)...")
+        print(f"Loading COCO YOLOv8n ONNX model (Plug-and-Play)...")
         self.coco_detector = None
         try:
-            self.coco_detector = YOLO('yolov8n.pt')
-            if self.device == "cuda":
-                self.coco_detector.to("cuda")
-                self.coco_detector.model.half()
-            print("✅ YOLOv8n COCO model loaded on startup")
+            self.coco_detector = ort.InferenceSession('yolov8n.onnx', providers=['CPUExecutionProvider'])
+            print("✅ YOLOv8n ONNX model loaded on startup")
         except Exception as e:
-            print(f"❌ Error loading yolov8n.pt: {e}")
+            print(f"❌ Error loading yolov8n.onnx: {e}")
             self.coco_detector = None
 
         self.using_custom_model = self.custom_detector is not None
@@ -199,7 +209,8 @@ class AIEngine:
         feature_status = "FEATURES_DETECTED" if len(embedding) > 0 else "NO_FEATURES_DETECTED"
         
         # Generate Tags
-        tags = list(set([d['predicted_class'] for d in merged_detections]))[:5]
+        unique_tags = list(set([d['predicted_class'] for d in merged_detections]))
+        tags = unique_tags[:5]
 
         # Step 6: Final Output Structure
         result = {
@@ -448,38 +459,85 @@ class AIEngine:
         IGNORED_LABELS = {"object", "item", "thing", "indoor", "accessory", "electronics"} 
         
         try:
-            results = model(image_path, conf=conf, iou=iou, imgsz=imgsz, device=self.device, verbose=False)
+            # OpenCV Load Image
+            img = cv2.imread(image_path)
+            orig_h, orig_w = img.shape[:2]
             
-            for result in results:
-                for box in result.boxes:
-                    class_id = int(box.cls)
-                    raw_name = result.names[class_id]
-                    confidence = float(box.conf)
-                    coords_list = box.xyxy.tolist()[0] 
+            # Preprocess for YOLO ONNX
+            img_resized = cv2.resize(img, (imgsz, imgsz))
+            # Convert BGR to RGB
+            img_resized = cv2.cvtColor(img_resized, cv2.COLOR_BGR2RGB)
+            input_tensor = img_resized.transpose(2, 0, 1).astype(np.float32) / 255.0
+            input_tensor = np.expand_dims(input_tensor, axis=0) # [1, 3, 640, 640]
+            
+            # Execute ONNX runtime
+            input_name = model.get_inputs()[0].name
+            outputs = model.run(None, {input_name: input_tensor})
+            
+            # YOLOv8 ONNX output shape: [1, 84, 8400]
+            preds = np.array(outputs[0][0]) # [84, 8400]
+            preds = preds.transpose(-1, 0) # [8400, 84] (numpy >=1.2x compatible transpose argument)
+            
+            boxes = []
+            scores = []
+            class_ids = []
+            
+            x_factor = orig_w / imgsz
+            y_factor = orig_h / imgsz
+            
+            # Optimize iter parsing
+            for row in preds:
+                classes_scores = row[4:]
+                class_id = np.argmax(classes_scores)
+                score = classes_scores[class_id]
+                
+                if score >= conf:
+                    cx, cy, w, h = row[0], row[1], row[2], row[3]
                     
-                    normalized_name = raw_name.lower().strip().replace(" ", "_")
+                    left = int((cx - w/2) * x_factor)
+                    top = int((cy - h/2) * y_factor)
+                    width = int(w * x_factor)
+                    height = int(h * y_factor)
                     
-                    # Vague Label Filter
-                    if normalized_name in IGNORED_LABELS:
-                        continue
-
-                    # COCO class relevance filter
-                    is_relevant = True
-                    if source == "coco":
-                        is_relevant = (raw_name.lower() in self.relevant_classes) or \
-                                      (raw_name in self.relevant_classes)
-                    
-                    if is_relevant:
-                        det = {
-                            "predicted_class": normalized_name,
-                            "raw_class": raw_name,
-                            "confidence": confidence,
-                            "bbox": coords_list,
-                            "model_source": source,
-                            "is_relevant": True
-                        }
-                        valid_detections.append(det)
-                        # print(f"   [{source.upper()}] Found: {raw_name} ({confidence:.2f})")
+                    boxes.append([left, top, width, height])
+                    scores.append(float(score))
+                    class_ids.append(int(class_id))
+            
+            if len(boxes) > 0:
+                # Apply OpenCV NMS filtering
+                indices = cv2.dnn.NMSBoxes(boxes, scores, score_threshold=conf, nms_threshold=iou)
+                
+                # NMSBoxes returns empty tuple if nothing, else list-like
+                if len(indices) > 0:
+                    for i in indices:
+                        # Extract int safely for different opencv versions
+                        idx = int(i[0]) if isinstance(i, (list, tuple, np.ndarray)) else int(i)
+                        
+                        box = boxes[idx]
+                        top_score = scores[idx]
+                        cid = class_ids[idx]
+                        
+                        raw_name = self.COCO_NAMES.get(cid, f"class_{cid}") if source == "coco" else f"class_{cid}"
+                        normalized_name = raw_name.lower().strip().replace(" ", "_")
+                        
+                        if normalized_name in IGNORED_LABELS:
+                            continue
+                            
+                        is_relevant = True
+                        if source == "coco":
+                             is_relevant = (raw_name.lower() in self.relevant_classes) or (raw_name in self.relevant_classes)
+                        
+                        if is_relevant:
+                             x1, y1, wd, ht = box
+                             x2, y2 = x1 + wd, y1 + ht
+                             valid_detections.append({
+                                 "predicted_class": normalized_name,
+                                 "raw_class": raw_name,
+                                 "confidence": top_score,
+                                 "bbox": [x1, y1, x2, y2],
+                                 "model_source": source,
+                                 "is_relevant": True
+                             })
             
             return valid_detections
 
@@ -666,7 +724,7 @@ class AIEngine:
 
     def reload_model(self, model_path: str) -> bool:
         """
-        Hot-reload the custom YOLO model.
+        Hot-reload the custom ONNX model.
         """
         print(f"🔄 Reloading model from {model_path}...")
         try:
@@ -674,18 +732,15 @@ class AIEngine:
                 print(f"❌ Model file not found: {model_path}")
                 return False
                 
-            new_model = YOLO(model_path)
-            if self.device == "cuda":
-                new_model.to("cuda")
-                new_model.model.half()
+            new_model = ort.InferenceSession(model_path, providers=['CPUExecutionProvider'])
                 
             # atomic swap
             self.custom_detector = new_model
             self.using_custom_model = True
-            print(f"✅ Model reloaded successfully: {model_path}")
+            print("✅ Custom ORT model reloaded successfully")
             return True
         except Exception as e:
-            print(f"❌ Failed to reload model: {e}")
+            print(f"❌ Error reloading custom model: {e}")
             return False
 
 # Singleton instance
