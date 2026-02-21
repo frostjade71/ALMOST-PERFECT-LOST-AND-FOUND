@@ -35,8 +35,8 @@ const mapDbRowToItem = (row) => {
             const filename = uploadsIndex !== -1
                 ? normalizedPath.substring(uploadsIndex + 8)
                 : normalizedPath.split('/').pop();
-            const baseUrl = process.env.BASE_URL || 'http://localhost:3000';
-            return `${baseUrl}/uploads/${filename}`;
+            // IMPORTANT: Return a relative path so the frontend getImageUrl() logic applies VITE_API_URL
+            return `/uploads/${filename}`;
         })(),
         status: row.status || 'active',
         tags: row.tags ? (typeof row.tags === 'string' ? JSON.parse(row.tags || '[]') : row.tags) : [],
