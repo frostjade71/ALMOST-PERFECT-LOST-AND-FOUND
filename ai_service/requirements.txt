@@ -1,7 +1,9 @@
 fastapi
 uvicorn
 onnxruntime
+
 numpy
+Pillow
 opencv-python-headless
 faiss-cpu
 python-multipart
