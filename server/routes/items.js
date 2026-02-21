@@ -98,7 +98,7 @@ router.post('/lost', upload.single('image'), async (req, res) => {
     db.get(`SELECT user_id FROM users WHERE user_id = ?`, ['guest'], (err, row) => {
         if (err || !row) {
             // Create guest user if doesn't exist
-            db.run(`INSERT OR IGNORE INTO users (user_id, name, email) VALUES (?, ?, ?)`,
+            db.run(`INSERT INTO users (user_id, name, email) VALUES (?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
                 ['guest', 'Guest User', 'guest@example.com'], (createErr) => {
                     if (createErr) console.error('Error creating guest user:', createErr);
                 });
@@ -264,7 +264,7 @@ router.post('/found', upload.single('image'), async (req, res) => {
     db.get(`SELECT user_id FROM users WHERE user_id = ?`, ['guest'], (err, row) => {
         if (err || !row) {
             // Create guest user if doesn't exist
-            db.run(`INSERT OR IGNORE INTO users (user_id, name, email) VALUES (?, ?, ?)`,
+            db.run(`INSERT INTO users (user_id, name, email) VALUES (?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
                 ['guest', 'Guest User', 'guest@example.com'], (createErr) => {
                     if (createErr) console.error('Error creating guest user:', createErr);
                 });
