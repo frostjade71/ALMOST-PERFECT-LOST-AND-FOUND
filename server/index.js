@@ -48,17 +48,25 @@ app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', message: 'Lost & Found Backend is healthy' });
 });
 
-// Serve frontend static files
-app.use(express.static(path.join(__dirname, '../dist')));
+// Serve frontend static files if they exist
+const distPath = path.join(__dirname, '../dist');
+if (fs.existsSync(distPath)) {
+    app.use(express.static(distPath));
 
-// Handle React routing, return all requests to React app
-app.use((req, res, next) => {
-    // Skip API routes here to avoid returning HTML for 404 API calls
-    if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
-        return next();
-    }
-    res.sendFile(path.join(__dirname, '../dist', 'index.html'));
-});
+    // Handle React routing, return all requests to React app
+    app.use((req, res, next) => {
+        // Skip API routes here to avoid returning HTML for 404 API calls
+        if (req.path.startsWith('/api/') || req.path.startsWith('/uploads/')) {
+            return next();
+        }
+        res.sendFile(path.join(distPath, 'index.html'));
+    });
+} else {
+    // Basic root endpoint if frontend is hosted separately
+    app.get('/', (req, res) => {
+        res.send('Almost Perfect Lost & Found API is running.');
+    });
+}
 
 // Global Error Handler
 app.use((err, req, res, next) => {
