@@ -74,7 +74,8 @@ app.use((err, req, res, next) => {
     res.status(500).json({
         success: false,
         error: 'Internal Server Error',
-        details: process.env.NODE_ENV === 'development' ? err.message : undefined
+        details: err.message,
+        stack: err.stack
     });
 });
 
