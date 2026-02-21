@@ -20,7 +20,8 @@ export async function classifyImage(imageUrl: string): Promise<AIClassification>
     });
 
     if (!apiResponse.ok) {
-      throw new Error(`AI Service Error: ${apiResponse.statusText}`);
+      const errBody = await apiResponse.json().catch(() => ({}));
+      throw new Error(`AI Service Error (${apiResponse.status}): ${errBody.details || errBody.error || apiResponse.statusText}`);
     }
 
     const data = await apiResponse.json();
