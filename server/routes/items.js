@@ -5,6 +5,7 @@ const path = require('path');
 const db = require('../db/db');
 const matchingService = require('../services/matchingService');
 const notificationService = require('../services/notificationService');
+const { uploadImage } = require('../lib/supabaseStorage');
 
 // Helper to map DB row to Item interface
 const mapDbRowToItem = (row) => {
@@ -30,6 +31,9 @@ const mapDbRowToItem = (row) => {
         dateReported: row.date_reported || (items_type === 'lost' ? row.date_lost : row.date_found),
         imageUrl: (() => {
             if (!row.image_path) return null;
+            // If it's already a full URL (Supabase), return as-is
+            if (row.image_path.startsWith('http')) return row.image_path;
+            // Legacy local path: extract filename
             const normalizedPath = row.image_path.replace(/\\/g, '/');
             const filename = normalizedPath.split('/').pop();
             return `/uploads/${filename}`;
@@ -46,28 +50,18 @@ const mapDbRowToItem = (row) => {
     };
 };
 
-// Configure Multer for file uploads
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, path.join(__dirname, '..', 'uploads'));
-    },
-    filename: (req, file, cb) => {
-        cb(null, Date.now() + path.extname(file.originalname));
-    }
-});
-
+// Configure Multer to use memory storage (for Supabase upload)
 const upload = multer({
-    storage: storage,
-    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
     fileFilter: (req, file, cb) => {
         const filetypes = /jpeg|jpg|png|webp/;
         const mimetype = filetypes.test(file.mimetype);
         const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
-
         if (mimetype && extname) {
             return cb(null, true);
         }
-        cb(new Error("Error: File upload only supports the following filetypes - " + filetypes));
+        cb(new Error('File upload only supports: jpeg, jpg, png, webp'));
     }
 });
 
@@ -75,7 +69,14 @@ const upload = multer({
 router.post('/lost', upload.single('image'), async (req, res) => {
     const { title, description, category, location, date_lost, user_id, tags, embedding, ai_metadata, contact_email, contact_phone } = req.body;
     console.log('DEBUG /lost: user_id received:', user_id);
-    const image_path = req.file ? req.file.path : null;
+    let image_path = null;
+    if (req.file) {
+        try {
+            image_path = await uploadImage(req.file.buffer, req.file.originalname, req.file.mimetype);
+        } catch (uploadErr) {
+            console.error('Supabase upload error:', uploadErr);
+        }
+    }
 
     let detection_label = null;
     let confidence_score = null;
@@ -240,7 +241,14 @@ router.post('/lost', upload.single('image'), async (req, res) => {
 router.post('/found', upload.single('image'), async (req, res) => {
     const { title, description, category, location, date_found, user_id, tags, embedding, ai_metadata, contact_email, contact_phone } = req.body;
     console.log('DEBUG /found: user_id received:', user_id);
-    const image_path = req.file ? req.file.path : null;
+    let image_path = null;
+    if (req.file) {
+        try {
+            image_path = await uploadImage(req.file.buffer, req.file.originalname, req.file.mimetype);
+        } catch (uploadErr) {
+            console.error('Supabase upload error:', uploadErr);
+        }
+    }
 
     let detection_label = null;
     let confidence_score = null;
