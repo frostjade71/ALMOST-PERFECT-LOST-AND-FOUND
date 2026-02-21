@@ -32,7 +32,7 @@ class AIEngine:
         self._initialized = True
         
         # Hardware detection
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = "cpu"
         print(f"🖥️ Hardware detected: {self.device.upper()}")
         
         # COCO Relevant Classes for Lost & Found
