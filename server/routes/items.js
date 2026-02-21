@@ -96,8 +96,8 @@ router.post('/lost', upload.single('image'), async (req, res) => {
 
     if (finalUserId === 'guest') {
         await new Promise((resolve) => {
-            db.run(`INSERT INTO users (user_id, name, email) VALUES (?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
-                ['guest', 'Guest User', 'guest@example.com'], (createErr) => {
+            db.run(`INSERT INTO users (user_id, email) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING`,
+                ['guest', 'guest@example.com'], (createErr) => {
                     if (createErr) console.error('Error creating guest user:', createErr);
                     resolve();
                 });
@@ -261,8 +261,8 @@ router.post('/found', upload.single('image'), async (req, res) => {
 
     if (finalUserId === 'guest') {
         await new Promise((resolve) => {
-            db.run(`INSERT INTO users (user_id, name, email) VALUES (?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
-                ['guest', 'Guest User', 'guest@example.com'], (createErr) => {
+            db.run(`INSERT INTO users (user_id, email) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING`,
+                ['guest', 'guest@example.com'], (createErr) => {
                     if (createErr) console.error('Error creating guest user:', createErr);
                     resolve();
                 });
