@@ -112,25 +112,18 @@ class AIEngine:
 
         self.using_custom_model = self.custom_detector is not None
 
-        print("Loading Feature Extraction model (ResNet50)...")
-        # Load ResNet50 for embeddings
-        resnet_model: Any = models.resnet50(weights=models.ResNet50_Weights.IMAGENET1K_V1)
-        resnet_model.eval()
-        children_list = list(resnet_model.children())
-        self.extractor: Any = torch.nn.Sequential(*children_list[:-1])
-        
-        if self.device == "cuda":
-            self.extractor.to("cuda")
-        
-        self.transform: Any = transforms.Compose([
-            transforms.Resize(256),
-            transforms.CenterCrop(224),
-            transforms.ToTensor(),
-            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-        ])
+        print("Skipping ResNet50 Feature Extraction model to save memory.")
+        self.extractor = None
+        self.transform = None
         
         self.dimension: int = 2048
-        self.index: Any = faiss.IndexFlatL2(self.dimension)
+        # Ensure we still have an index for dummy use
+        self.index: Any = None
+        try:
+             import faiss # type: ignore
+             self.index = faiss.IndexFlatL2(self.dimension)
+        except:
+             pass
         self.image_paths: List[str] = []
 
     def detect_objects(self, image_path: str) -> Dict[str, Any]:
@@ -543,37 +536,10 @@ class AIEngine:
         return self.extract_features(image_path)
 
     def extract_features(self, image_path: str) -> npt.NDArray[np.float32]:
-        try:
-            img: Image.Image = Image.open(image_path).convert('RGB')
-            img_t: Any = self.transform(img)
-            batch_t: Any = torch.unsqueeze(img_t, 0)
-            
-            if self.device == "cuda":
-                batch_t = batch_t.to("cuda")
-            
-            with torch.no_grad():
-                embedding: Any = self.extractor(batch_t)
-            
-            # Flatten and normalize
-            embedding_np: npt.NDArray[Any] = embedding.cpu().numpy().flatten()
-            
-            # Ensure shape consistency (ResNet50 should be 2048)
-            expected_dim = 2048
-            if embedding_np.shape[0] != expected_dim:
-                print(f"⚠️ Warning: Embedding shape mismatch {embedding_np.shape}, fixing...")
-                if embedding_np.shape[0] > expected_dim:
-                     embedding_np = embedding_np[:expected_dim]
-                else:
-                     embedding_np = np.pad(embedding_np, (0, expected_dim - embedding_np.shape[0]))
-
-            norm: float = float(np.linalg.norm(embedding_np))
-            if norm > 0:
-                embedding_np = embedding_np / norm
-            
-            return embedding_np.astype(np.float32)
-        except Exception as e:
-            print(f"❌ Feature Extraction Error: {e}")
-            return np.zeros(2048, dtype=np.float32)
+        # To save 150MB of RAM on Render, we disabled ResNet50.
+        # Returning a dummy embedding so the frontend schema doesn't crash.
+        print(f"⚠️ Feature Extraction (ResNet50) is disabled to save memory.")
+        return np.zeros(2048, dtype=np.float32)
 
     def add_to_index(self, image_path: str, embedding: npt.NDArray[np.float32]) -> None:
         self.index.add(np.array([embedding], dtype=np.float32))

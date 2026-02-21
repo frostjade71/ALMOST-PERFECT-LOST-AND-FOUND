@@ -1,6 +1,6 @@
 fastapi
 uvicorn
-ultralytics
+onnxruntime
 numpy
 opencv-python-headless
 faiss-cpu
