@@ -31,11 +31,7 @@ const mapDbRowToItem = (row) => {
         imageUrl: (() => {
             if (!row.image_path) return null;
             const normalizedPath = row.image_path.replace(/\\/g, '/');
-            const uploadsIndex = normalizedPath.indexOf('uploads/');
-            const filename = uploadsIndex !== -1
-                ? normalizedPath.substring(uploadsIndex + 8)
-                : normalizedPath.split('/').pop();
-            // IMPORTANT: Return a relative path so the frontend getImageUrl() logic applies VITE_API_URL
+            const filename = normalizedPath.split('/').pop();
             return `/uploads/${filename}`;
         })(),
         status: row.status || 'active',
