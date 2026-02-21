@@ -94,16 +94,15 @@ router.post('/lost', upload.single('image'), async (req, res) => {
     // Ensure guest user exists or use NULL
     let finalUserId = user_id || 'guest';
 
-    // Check if user exists, if not create guest user
-    db.get(`SELECT user_id FROM users WHERE user_id = ?`, ['guest'], (err, row) => {
-        if (err || !row) {
-            // Create guest user if doesn't exist
+    if (finalUserId === 'guest') {
+        await new Promise((resolve) => {
             db.run(`INSERT INTO users (user_id, name, email) VALUES (?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
                 ['guest', 'Guest User', 'guest@example.com'], (createErr) => {
                     if (createErr) console.error('Error creating guest user:', createErr);
+                    resolve();
                 });
-        }
-    });
+        });
+    }
 
     const sql = `INSERT INTO lost_items (user_id, title, description, category, location, date_lost, image_path, tags, embedding, detection_label, confidence_score, contact_email, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`;
     const params = [
@@ -260,16 +259,15 @@ router.post('/found', upload.single('image'), async (req, res) => {
     // Ensure guest user exists or use NULL
     let finalUserId = user_id || 'guest';
 
-    // Check if user exists, if not create guest user
-    db.get(`SELECT user_id FROM users WHERE user_id = ?`, ['guest'], (err, row) => {
-        if (err || !row) {
-            // Create guest user if doesn't exist
+    if (finalUserId === 'guest') {
+        await new Promise((resolve) => {
             db.run(`INSERT INTO users (user_id, name, email) VALUES (?, ?, ?) ON CONFLICT (user_id) DO NOTHING`,
                 ['guest', 'Guest User', 'guest@example.com'], (createErr) => {
                     if (createErr) console.error('Error creating guest user:', createErr);
+                    resolve();
                 });
-        }
-    });
+        });
+    }
 
     const sql = `INSERT INTO found_items (user_id, title, description, category, location, date_found, image_path, tags, embedding, detection_label, confidence_score, contact_email, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`;
     const params = [

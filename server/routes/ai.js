@@ -65,7 +65,11 @@ router.post('/analyze-hybrid', upload.single('image'), async (req, res) => {
         res.json(response.data);
     } catch (error) {
         console.error('AI Hybrid Service Error:', error.message);
-        res.status(500).json({ error: 'Failed to process image with Hybrid AI service' });
+        if (error.response) {
+            console.error('AI Hybrid Service Response Data:', error.response.data);
+            console.error('AI Hybrid Service Status:', error.response.status);
+        }
+        res.status(500).json({ error: 'Failed to process image with Hybrid AI service', details: error.response?.data });
     }
 });
 

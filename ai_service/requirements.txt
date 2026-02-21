@@ -1,7 +1,6 @@
 fastapi
 uvicorn
 onnxruntime
-
 numpy
 Pillow
 opencv-python-headless
