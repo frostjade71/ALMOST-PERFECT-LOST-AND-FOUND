@@ -98,16 +98,16 @@ class AIEngine:
                 self.custom_detector = None
         
         # Always load COCO model for hybrid detection
-        print(f"Loading COCO YOLOv8x model (Plug-and-Play)...")
+        print(f"Loading COCO YOLOv8n model (Plug-and-Play)...")
         self.coco_detector = None
         try:
-            self.coco_detector = YOLO('yolov8x.pt')
+            self.coco_detector = YOLO('yolov8n.pt')
             if self.device == "cuda":
                 self.coco_detector.to("cuda")
                 self.coco_detector.model.half()
-            print("✅ YOLOv8x COCO model loaded on startup")
+            print("✅ YOLOv8n COCO model loaded on startup")
         except Exception as e:
-            print(f"❌ Error loading yolov8x.pt: {e}")
+            print(f"❌ Error loading yolov8n.pt: {e}")
             self.coco_detector = None
 
         self.using_custom_model = self.custom_detector is not None

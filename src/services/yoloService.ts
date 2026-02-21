@@ -31,7 +31,7 @@ class YOLOService {
     formData.append('image', imageFile);
 
     try {
-      const response = await fetch('/api/ai/detect', {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/ai/detect`, {
         method: 'POST',
         body: formData,
       });

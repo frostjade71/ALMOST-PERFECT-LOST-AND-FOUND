@@ -212,7 +212,7 @@ export default function ReportFound() {
       }
 
       // Call backend API
-      const apiResponse = await fetch('/api/items/found', {
+      const apiResponse = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/items/found`, {
         method: 'POST',
         body: formDataToSend,
       });

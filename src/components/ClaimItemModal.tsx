@@ -37,8 +37,8 @@ export default function ClaimItemModal({ isOpen, onClose, item, type = 'contact'
 
         try {
             const endpoint = type === 'claim'
-                ? '/api/admin/claims'
-                : '/api/items/contact';
+                ? `${import.meta.env.VITE_API_URL || '/api'}/admin/claims`
+                : `${import.meta.env.VITE_API_URL || '/api'}/items/contact`;
 
             const payload = type === 'claim' ? {
                 foundItemId: item.id,

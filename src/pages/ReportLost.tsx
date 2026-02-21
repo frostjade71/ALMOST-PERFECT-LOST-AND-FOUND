@@ -204,7 +204,7 @@ export default function ReportLost() {
       }
 
       // Call backend API
-      const apiResponse = await fetch('/api/items/lost', {
+      const apiResponse = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/items/lost`, {
         method: 'POST',
         body: formDataToSend,
       });

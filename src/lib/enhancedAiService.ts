@@ -29,7 +29,7 @@ class EnhancedAIService {
       formData.append('image', file);
 
       // Call Node Proxy via relative path
-      const apiResponse = await fetch('/api/ai/detect', {
+      const apiResponse = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/ai/detect`, {
         method: 'POST',
         body: formData
       });
@@ -278,7 +278,7 @@ class EnhancedAIService {
       // For now, let's assume the backend can handle it or we pass a placeholder.
       // Ideally, AIFeedbackInterface should pass the image URL.
 
-      const response = await fetch('/api/ai/feedback', {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/ai/feedback`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
