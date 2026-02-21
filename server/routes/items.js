@@ -570,7 +570,7 @@ router.put('/:id', (req, res) => {
 });
 
 // Delete an item
-router.delete('/:id', (req, res) => {
+router.delete('/:id', async (req, res) => {
     const { id } = req.params;
     const parts = id.split('_');
     if (parts.length !== 2) return res.status(400).json({ error: 'Invalid ID format' });
@@ -579,11 +579,21 @@ router.delete('/:id', (req, res) => {
     const dbId = parts[1];
     const table = type === 'lost' ? 'lost_items' : 'found_items';
 
-    db.run(`DELETE FROM ${table} WHERE id = ?`, [dbId], function (err) {
-        if (err) return res.status(500).json({ error: 'Failed to delete item' });
-        if (this.changes === 0) return res.status(404).json({ error: 'Item not found' });
+    try {
+        // Delete related rows first to avoid FK constraint errors
+        await db.query(`DELETE FROM ai_feedback WHERE item_id = $1`, [dbId]);
+        await db.query(`DELETE FROM matches WHERE lost_item_id = $1 OR found_item_id = $1`, [dbId]);
+        await db.query(`DELETE FROM notifications WHERE item_id = $1`, [dbId]);
+
+        // Now delete the item itself
+        const result = await db.query(`DELETE FROM ${table} WHERE id = $1`, [dbId]);
+
+        if (result.rowCount === 0) return res.status(404).json({ error: 'Item not found' });
         res.json({ message: 'Item deleted successfully' });
-    });
+    } catch (err) {
+        console.error('Delete item error:', err.message);
+        res.status(500).json({ error: 'Failed to delete item', details: err.message });
+    }
 });
 
 // POST /contact
