@@ -1,61 +1,34 @@
-// const fetch = require('node-fetch'); // Native fetch available in Node 18+
+const fs = require('fs');
 
-// Mock frontend logic
-async function checkFrontendLogic() {
+async function testLiveAPI() {
+    let output = "Starting test...\n";
     try {
-        const response = await fetch('http://localhost:3000/api/items');
-        if (!response.ok) {
-            throw new Error(`API Error: ${response.statusText}`);
-        }
-        const items = await response.json();
-        console.log(`Fetched ${items.length} items from API.`);
+        const fetch = (await import('node-fetch')).default;
 
-        // 1. Filtered Items Logic
-        // const matchesSearch = searchTerm === '' ... (assume empty)
-        // const matchesTab = activeTab === 'all' ... (assume all)
-        // item.status === 'open' || item.status === 'active'
+        // This simulates a standard FormData from the browser
+        const { FormData } = await import('formdata-node');
+        const form = new FormData();
+        form.append('title', 'Test API Title Native');
+        form.append('description', 'Testing');
+        form.append('category', 'other');
+        form.append('location', 'Library');
+        form.append('user_id', 'guest');
+        form.append('contact_email', 'test@test.com');
 
-        const filteredItems = items.filter(item => {
-            const matchesSearch = true;
-            const matchesTab = true;
-            const statusMatch = (item.status === 'open' || item.status === 'active');
-            if (!statusMatch) {
-                // console.log(`Item ${item.id} excluded due to status: ${item.status}`);
-            }
-            return matchesSearch && matchesTab && statusMatch;
+        output += "Sending POST request...\n";
+        const res = await fetch('https://almost-perfect-lost-and-found.onrender.com/api/items/found', {
+            method: 'POST',
+            body: form
         });
-        console.log(`Filtered items count (logic from Index.tsx): ${filteredItems.length}`);
 
-        // 2. Recent Items Logic
-        // filter status 'open' or 'active'
-        // sort by dateReported
-        // slice 0, 6
-
-        const recentItems = items
-            .filter(item => item.status === 'open' || item.status === 'active')
-            .sort((a, b) => {
-                const dateA = new Date(a.dateReported).getTime();
-                const dateB = new Date(b.dateReported).getTime();
-                if (isNaN(dateA)) console.log(`Invalid date for item ${a.id}: ${a.dateReported}`);
-                if (isNaN(dateB)) console.log(`Invalid date for item ${b.id}: ${b.dateReported}`);
-                return dateB - dateA;
-            })
-            .slice(0, 6);
-
-        console.log(`Recent items count: ${recentItems.length}`);
-
-        if (recentItems.length > 0) {
-            console.log("Recent Items Data:");
-            recentItems.forEach(item => {
-                console.log(`- ${item.title} (${item.type}) - ${item.dateReported}`);
-            });
-        } else {
-            console.log("Recent Items list is EMPTY.");
-        }
-
-    } catch (error) {
-        console.error("Error running check:", error);
+        const txt = await res.text();
+        output += `Status: ${res.status}\n`;
+        output += `Response: ${txt}\n`;
+    } catch (err) {
+        output += `FETCH CRASH: ${err.message}\n`;
+    } finally {
+        fs.writeFileSync('fetch_out.txt', output);
+        console.log("Done. Check fetch_out.txt");
     }
 }
-
-checkFrontendLogic();
+testLiveAPI();

@@ -11,6 +11,12 @@ export function getImageUrl(path: string | undefined): string | undefined {
 
   // Handle paths that might already have 'uploads/' or not
   const cleanPath = path.replace(/^\/+/, '');
-  // Return relative path from root, browser will resolve against current origin
-  return `/uploads/${cleanPath.replace(/^uploads\//, '')}`;
+  let apiBase = import.meta.env.VITE_API_URL || '';
+
+  if (apiBase.endsWith('/api')) {
+    apiBase = apiBase.slice(0, -4);
+  }
+
+  // Use the API base URL to resolve images if hosted separately, otherwise relative
+  return `${apiBase}/uploads/${cleanPath.replace(/^uploads\//, '')}`;
 }
