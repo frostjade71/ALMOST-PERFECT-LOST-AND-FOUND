@@ -584,6 +584,7 @@ router.delete('/:id', async (req, res) => {
         await db.query(`DELETE FROM ai_feedback WHERE item_id = $1`, [dbId]);
         await db.query(`DELETE FROM matches WHERE lost_item_id = $1 OR found_item_id = $1`, [dbId]);
         await db.query(`DELETE FROM notifications WHERE item_id = $1`, [dbId]);
+        await db.query(`DELETE FROM claims WHERE lost_item_id = $1 OR found_item_id = $1`, [dbId]);
 
         // Now delete the item itself
         const result = await db.query(`DELETE FROM ${table} WHERE id = $1`, [dbId]);
