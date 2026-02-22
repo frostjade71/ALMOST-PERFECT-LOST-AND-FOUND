@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { CheckCircle, XCircle, Clock, Eye, MessageSquare, ShieldAlert } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Eye, MessageSquare, ShieldAlert, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import axios from 'axios';
 
@@ -32,6 +32,7 @@ export default function ClaimsManagement() {
   const [filter, setFilter] = useState('all');
   const [processingClaim, setProcessingClaim] = useState<Claim | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
+  const [deleteClaimId, setDeleteClaimId] = useState<number | null>(null);
 
   useEffect(() => {
     loadClaims();
@@ -82,6 +83,23 @@ export default function ClaimsManagement() {
       case 'approved': return <Badge className="bg-green-100 text-green-800"><CheckCircle className="w-3 h-3 mr-1" /> Approved</Badge>;
       case 'rejected': return <Badge className="bg-red-100 text-red-800"><XCircle className="w-3 h-3 mr-1" /> Rejected</Badge>;
       default: return <Badge className="bg-yellow-100 text-yellow-800"><Clock className="w-3 h-3 mr-1" /> Pending</Badge>;
+    }
+  };
+
+  const handleDeleteClaim = async (claimId: number) => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      const config = {
+        headers: { Authorization: `Bearer ${token}` }
+      };
+      await axios.delete(`/api/admin/claims/${claimId}`, config);
+      toast.success('Claim deleted successfully');
+      setDeleteClaimId(null);
+      loadClaims();
+    } catch (error) {
+      console.error('Error deleting claim:', error);
+      toast.error('Failed to delete claim');
+      setDeleteClaimId(null);
     }
   };
 
@@ -154,11 +172,12 @@ export default function ClaimsManagement() {
                   )}
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-shrink-0">
                   <Dialog>
                     <DialogTrigger asChild>
                       <Button variant="outline" size="sm">
-                        <Eye className="w-4 h-4 mr-2" /> Details
+                        <Eye className="w-4 h-4 sm:mr-2" />
+                        <span className="hidden sm:inline">Details</span>
                       </Button>
                     </DialogTrigger>
                     <DialogContent className="max-w-2xl">
@@ -228,18 +247,36 @@ export default function ClaimsManagement() {
                     </DialogContent>
                   </Dialog>
 
-                  {claim.status === 'pending' && (
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setProcessingClaim(claim);
-                        setAdminNotes('');
-                      }}
-                      className="hidden md:inline-flex"
-                    >
-                      View & Process
-                    </Button>
-                  )}
+                  {/* Delete Button with Confirmation Modal */}
+                  <Dialog open={deleteClaimId === claim.id} onOpenChange={(open) => !open && setDeleteClaimId(null)}>
+                    <DialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => setDeleteClaimId(claim.id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Delete Claim #{claim.id}?</DialogTitle>
+                        <DialogDescription>
+                          Are you sure you want to delete this claim? This action cannot be undone.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter className="flex gap-2 sm:justify-end">
+                        <Button variant="outline" onClick={() => setDeleteClaimId(null)}>
+                          Cancel
+                        </Button>
+                        <Button variant="destructive" onClick={() => handleDeleteClaim(claim.id)}>
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Delete
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </div>
               </div>
             ))}

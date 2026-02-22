@@ -150,15 +150,15 @@ export default function AdminDashboard() {
   return (
     <div className="h-full flex flex-col bg-gray-50">
       {/* Fixed Header */}
-      <div className="flex-none bg-white border-b px-6 py-4 flex items-center justify-between z-10 w-full shadow-sm">
-        <div className="flex items-center space-x-4">
-          <Button variant="ghost" onClick={() => navigate('/')}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Home
+      <div className="flex-none bg-white border-b px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between z-10 w-full shadow-sm">
+        <div className="flex items-center space-x-2 sm:space-x-4">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+            <ArrowLeft className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Back to Home</span>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
-            <p className="text-sm text-gray-500">Monitor and manage lost & found items</p>
+            <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Admin Dashboard</h1>
+            <p className="text-xs sm:text-sm text-gray-500 hidden sm:block">Monitor and manage lost & found items</p>
           </div>
         </div>
 
@@ -169,37 +169,37 @@ export default function AdminDashboard() {
             onClick={handleRefresh}
             disabled={refreshing}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
+            <RefreshCw className={`h-4 w-4 sm:mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportData}>
-            <Download className="h-4 w-4 mr-2" />
-            Export
+            <Download className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Export</span>
           </Button>
         </div>
       </div>
 
       {/* Tabs with Fixed List and Scrollable Content */}
       <Tabs defaultValue="overview" className="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div className="flex-none px-6 py-2 bg-gray-50 border-b">
-          <TabsList className="bg-white border">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="claims">
+        <div className="flex-none px-4 sm:px-6 py-2 bg-gray-50 border-b overflow-x-auto">
+          <TabsList className="bg-white border inline-flex w-max min-w-full sm:w-auto">
+            <TabsTrigger value="overview" className="text-xs sm:text-sm whitespace-nowrap">Overview</TabsTrigger>
+            <TabsTrigger value="claims" className="text-xs sm:text-sm whitespace-nowrap">
               Claims
               {statistics && statistics.claims.pending > 0 && (
-                <Badge variant="destructive" className="ml-2 h-5 px-1.5 text-[10px]">
+                <Badge variant="destructive" className="ml-1 sm:ml-2 h-5 px-1.5 text-[10px]">
                   {statistics.claims.pending}
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="users">User Management</TabsTrigger>
-            <TabsTrigger value="points">Points Monitoring</TabsTrigger>
-            <TabsTrigger value="feedback">Feedback</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
+            <TabsTrigger value="users" className="text-xs sm:text-sm whitespace-nowrap">Users</TabsTrigger>
+            <TabsTrigger value="points" className="text-xs sm:text-sm whitespace-nowrap">Points</TabsTrigger>
+            <TabsTrigger value="feedback" className="text-xs sm:text-sm whitespace-nowrap">Feedback</TabsTrigger>
+            <TabsTrigger value="analytics" className="text-xs sm:text-sm whitespace-nowrap">Analytics</TabsTrigger>
           </TabsList>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           <TabsContent value="overview" className="space-y-6 mt-0">
             {/* Statistics Overview Carousel - Moved Here */}
             {statistics && (

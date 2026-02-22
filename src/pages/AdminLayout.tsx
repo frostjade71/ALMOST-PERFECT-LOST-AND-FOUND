@@ -80,8 +80,8 @@ export default function AdminLayout() {
                   key={item.name}
                   to={item.href}
                   className={`group flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors ${isCurrent
-                      ? 'bg-blue-50 text-blue-700 border-r-2 border-blue-700'
-                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                    ? 'bg-blue-50 text-blue-700 border-r-2 border-blue-700'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                     }`}
                   onClick={() => setSidebarOpen(false)}
                 >
@@ -139,8 +139,8 @@ export default function AdminLayout() {
 
               <Button variant="outline" size="sm" asChild>
                 <Link to="/">
-                  <LogOut className="h-4 w-4 mr-2" />
-                  Exit Admin
+                  <LogOut className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Exit Admin</span>
                 </Link>
               </Button>
             </div>

@@ -57,8 +57,8 @@ export default function Admin() {
   if (isAuthenticated) {
     return (
       <div className="flex flex-col h-screen overflow-hidden">
-        <div className="flex-none bg-slate-900 text-white p-2 text-center text-sm flex justify-between items-center px-8 z-50">
-          <span className="flex items-center gap-2"><Shield className="w-3 h-3" /> Admin Mode Active</span>
+        <div className="flex-none bg-slate-900 text-white p-2 text-center text-sm flex justify-between items-center px-4 sm:px-8 z-50">
+          <span className="flex items-center gap-2 text-xs sm:text-sm"><Shield className="w-3 h-3" /><span className="hidden sm:inline">Admin Mode Active</span><span className="sm:hidden">Admin</span></span>
           <button onClick={handleLogout} className="text-xs hover:underline text-red-300">Logout</button>
         </div>
         <div className="flex-1 overflow-hidden">

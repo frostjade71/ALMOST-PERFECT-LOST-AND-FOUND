@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ArrowLeft, MapPin, Phone, Mail, User } from 'lucide-react';
+import { ArrowLeft, MapPin, Phone, Mail, User, LogOut } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ImageUpload from '@/components/ImageUpload';
 import ChatBot from '@/components/ChatBot';
@@ -97,7 +97,7 @@ const LOCATIONS = [
 
 export default function ReportLost() {
   const navigate = useNavigate();
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, logout } = useAuth();
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -184,7 +184,9 @@ export default function ReportLost() {
       formDataToSend.append('category', formData.category);
       formDataToSend.append('location', finalLocation);
       formDataToSend.append('date_lost', new Date().toISOString());
-      formDataToSend.append('user_id', 'guest');
+      // The backend returns user_id, but the frontend interface says id. Check both, fallback to 'guest'.
+      // DO NOT use email as a fallback, it violates the foreign key constraint on the database.
+      formDataToSend.append('user_id', user?.id || (user as any)?.user_id || 'guest');
       formDataToSend.append('contact_email', formData.contactEmail);
       formDataToSend.append('contact_phone', formData.contactPhone);
       formDataToSend.append('tags', JSON.stringify(tags));
@@ -252,11 +254,17 @@ export default function ReportLost() {
           <div className="flex items-center h-16">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Home
+                <ArrowLeft className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Back to Home</span>
               </Link>
             </Button>
-            <h1 className="ml-4 text-xl font-semibold text-gray-900">Report Lost Item</h1>
+            <h1 className="ml-2 sm:ml-4 text-base sm:text-xl font-semibold text-gray-900">Report Lost Item</h1>
+            {isAuthenticated && (
+              <Button variant="outline" size="sm" onClick={() => { logout(); navigate('/'); }} className="ml-auto text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
+                <LogOut className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Logout</span>
+              </Button>
+            )}
           </div>
         </div>
       </header>

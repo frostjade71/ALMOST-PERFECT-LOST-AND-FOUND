@@ -97,12 +97,16 @@ export async function classifyImage(imageUrl: string): Promise<AIClassification>
 
 // Helper to map specific classes to broader categories
 function mapClassToCategory(className: string): string {
-  const electronics = ['smart phone', 'laptop_computer', 'laptop', 'mouse', 'keyboard', 'monitor', 'tv', 'earphone', 'headphone', 'tablet', 'watch', 'calculator', 'joy stick', 'printer', 'remote'];
-  const clothing = ['shirt', 'pants', 'dress', 'shoe', 'hat', 'jacket'];
-  // Add more mappings as needed based on the custom model classes
+  const normalized = className.toLowerCase().replace(/_/g, ' ').trim();
+  const electronics = ['smart phone', 'smartphone', 'cell phone', 'laptop computer', 'laptop', 'mouse', 'keyboard', 'monitor', 'tv', 'earphone', 'headphone', 'tablet', 'watch', 'calculator', 'joy stick', 'printer', 'remote', 'microwave', 'oven', 'toaster', 'refrigerator', 'hair drier'];
+  const clothing = ['shirt', 'pants', 'dress', 'shoe', 'hat', 'jacket', 'tie'];
+  const bags = ['backpack', 'handbag', 'suitcase'];
+  const accessories = ['umbrella', 'clock', 'toothbrush', 'vase', 'cup', 'fork', 'knife', 'spoon', 'bowl', 'bottle'];
 
-  if (electronics.includes(className.toLowerCase())) return 'electronics';
-  if (clothing.includes(className.toLowerCase())) return 'clothing';
+  if (electronics.includes(normalized)) return 'electronics';
+  if (clothing.includes(normalized)) return 'clothing';
+  if (bags.includes(normalized)) return 'bags';
+  if (accessories.includes(normalized)) return 'accessories';
 
   return 'other'; // Default
 }

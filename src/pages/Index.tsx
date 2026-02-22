@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Search, Plus, MapPin, TrendingUp, Clock, Shield } from 'lucide-react';
+import { Search, CircleAlert, CircleCheck, MapPin, TrendingUp, Clock, Shield, LogOut } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import ItemCard from '@/components/ItemCard';
 import { itemService } from '@/services/itemService';
@@ -13,9 +13,11 @@ import { getUserNotifications, getUserId, initializeSampleData } from '@/lib/sto
 import { Item, Notification } from '@/types';
 import FeedbackModal from '@/components/FeedbackModal';
 import { MessageSquare } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
 export default function Index() {
   const navigate = useNavigate();
+  const { isAuthenticated, logout, user } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -104,33 +106,28 @@ export default function Index() {
               <h1 className="text-xl font-bold text-gray-900">AI Lost & Found</h1>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               {/* Feedback Button */}
               <Button variant="outline" size="sm" onClick={() => setShowFeedback(true)}>
-                <MessageSquare className="h-4 w-4 mr-2" />
-                Feedback
+                <MessageSquare className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Feedback</span>
               </Button>
 
-              <Button size="sm" asChild>
-                <Link to="/report-lost">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Report Lost
-                </Link>
-              </Button>
-
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/report-found">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Report Found
-                </Link>
-              </Button>
-
+              {/* Admin Button */}
               <Button variant="outline" size="sm" asChild>
                 <Link to="/admin">
-                  <Shield className="h-4 w-4 mr-2" />
-                  Admin
+                  <Shield className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Admin</span>
                 </Link>
               </Button>
+
+              {/* Logout Button - only shown when authenticated */}
+              {isAuthenticated && (
+                <Button variant="outline" size="sm" onClick={() => { logout(); navigate('/'); }} className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700">
+                  <LogOut className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Logout</span>
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -144,10 +141,10 @@ export default function Index() {
           <div className="flex-none bg-gray-50 z-10 space-y-4 pb-2">
             {/* Hero Section */}
             <div className="text-center">
-              <h2 className="text-2xl font-bold text-gray-900 mb-1">
+              <h2 className="text-lg sm:text-2xl font-bold text-gray-900 mb-1">
                 AI-Powered Lost & Found System
               </h2>
-              <p className="text-sm text-gray-600 mb-4">
+              <p className="text-xs sm:text-sm text-gray-600 mb-4">
                 Advanced image recognition and smart matching to reunite you with your lost items
               </p>
 
@@ -162,6 +159,22 @@ export default function Index() {
                   className="pl-9 pr-4 py-2 text-base h-10"
                 />
               </div>
+
+              {/* Report Buttons - Below Search Bar */}
+              <div className="flex justify-center gap-3 mt-3">
+                <Button size="sm" asChild className="flex-1 sm:flex-none">
+                  <Link to="/report-lost">
+                    <CircleAlert className="h-4 w-4 mr-2" />
+                    Report Lost
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" asChild className="flex-1 sm:flex-none">
+                  <Link to="/report-found">
+                    <CircleCheck className="h-4 w-4 mr-2" />
+                    Report Found
+                  </Link>
+                </Button>
+              </div>
             </div>
 
             {isLoading ? (
@@ -170,30 +183,30 @@ export default function Index() {
               </div>
             ) : (
               /* Stats Cards */
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
                 <Card>
-                  <CardContent className="p-4 text-center">
+                  <CardContent className="p-2 sm:p-4 text-center">
                     <div className="text-xl font-bold text-red-600">{stats.totalLost}</div>
                     <div className="text-xs text-gray-600">Lost Items</div>
                   </CardContent>
                 </Card>
 
                 <Card>
-                  <CardContent className="p-4 text-center">
+                  <CardContent className="p-2 sm:p-4 text-center">
                     <div className="text-xl font-bold text-blue-600">{stats.totalFound}</div>
                     <div className="text-xs text-gray-600">Found Items</div>
                   </CardContent>
                 </Card>
 
                 <Card>
-                  <CardContent className="p-4 text-center">
+                  <CardContent className="p-2 sm:p-4 text-center">
                     <div className="text-xl font-bold text-green-600">{stats.totalMatched}</div>
                     <div className="text-xs text-gray-600">Successful Matches</div>
                   </CardContent>
                 </Card>
 
                 <Card>
-                  <CardContent className="p-4 text-center">
+                  <CardContent className="p-2 sm:p-4 text-center">
                     <div className="text-xl font-bold text-purple-600">{items.length}</div>
                     <div className="text-xs text-gray-600">Total Items</div>
                   </CardContent>
@@ -221,7 +234,7 @@ export default function Index() {
 
                   <div className="flex-1 overflow-y-auto pr-2 pb-4">
                     <TabsContent value="all" className="mt-0">
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-4">
                         {filteredItems.map((item) => (
                           <ItemCard key={item.id} item={item} onViewDetails={(item) => navigate(`/item/${item.id}`)} />
                         ))}
@@ -229,7 +242,7 @@ export default function Index() {
                     </TabsContent>
 
                     <TabsContent value="lost" className="mt-0">
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-4">
                         {filteredItems.filter(item => item.type === 'lost').map((item) => (
                           <ItemCard key={item.id} item={item} onViewDetails={(item) => navigate(`/item/${item.id}`)} />
                         ))}
@@ -237,7 +250,7 @@ export default function Index() {
                     </TabsContent>
 
                     <TabsContent value="found" className="mt-0">
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-4">
                         {filteredItems.filter(item => item.type === 'found').map((item) => (
                           <ItemCard key={item.id} item={item} onViewDetails={(item) => navigate(`/item/${item.id}`)} />
                         ))}
@@ -245,7 +258,7 @@ export default function Index() {
                     </TabsContent>
 
                     <TabsContent value="claimed" className="mt-0">
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-4">
                         {filteredItems.map((item) => (
                           <ItemCard key={item.id} item={item} onViewDetails={(item) => navigate(`/item/${item.id}`)} />
                         ))}

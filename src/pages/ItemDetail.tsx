@@ -167,21 +167,21 @@ export default function ItemDetail() {
             <div className="flex items-center">
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/">
-                  <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back to Home
+                  <ArrowLeft className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Back to Home</span>
                 </Link>
               </Button>
-              <h1 className="ml-4 text-xl font-semibold text-gray-900">Item Details</h1>
+              <h1 className="ml-2 sm:ml-4 text-base sm:text-xl font-semibold text-gray-900">Item Details</h1>
             </div>
 
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm">
-                <Share2 className="h-4 w-4 mr-2" />
-                Share
+                <Share2 className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Share</span>
               </Button>
               <Button variant="outline" size="sm">
-                <QrCode className="h-4 w-4 mr-2" />
-                QR Code
+                <QrCode className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">QR Code</span>
               </Button>
             </div>
           </div>

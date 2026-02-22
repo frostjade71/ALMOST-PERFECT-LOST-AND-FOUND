@@ -339,7 +339,9 @@ class AIEngine:
         """
         Step 2: Category Enforcement & "OTHER" Protection
         """
-        category = self.COCO_TO_APP_CATEGORY.get(label)
+        # Normalize label: _run_inference uses underscores but COCO_TO_APP_CATEGORY uses spaces
+        normalized_label = label.replace("_", " ").strip().lower()
+        category = self.COCO_TO_APP_CATEGORY.get(normalized_label) or self.COCO_TO_APP_CATEGORY.get(label)
         
         # Rule: Category may only be "Other" (None/unknown here) if...
         if not category:

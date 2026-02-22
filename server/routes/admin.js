@@ -10,15 +10,31 @@ const ADMIN_PASS = process.env.ADMIN_PASS || 'admin123';
 const { checkAdmin, JWT_SECRET } = require('../middleware/auth');
 
 // Login Route
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
     const { username, password } = req.body;
+
+    // First check hardcoded admin
     if (username === ADMIN_USER && password === ADMIN_PASS) {
         // Issue JWT
         const token = jwt.sign({ role: 'admin', username: ADMIN_USER }, JWT_SECRET, { expiresIn: '24h' });
-        res.json({ success: true, token });
-    } else {
-        res.status(401).json({ success: false, error: 'Invalid credentials' });
+        return res.json({ success: true, token });
     }
+
+    // Check if it's a database user with the 'admin' role
+    try {
+        const authService = require('../services/authService');
+        // The 'username' field from the admin login form is expected to be the user's email
+        const user = await authService.loginUser(username, password);
+        if (user && user.role === 'admin') {
+            const token = jwt.sign({ role: 'admin', username: user.email, userId: user.user_id }, JWT_SECRET, { expiresIn: '24h' });
+            return res.json({ success: true, token });
+        }
+    } catch (error) {
+        // authService.loginUser throws on invalid credentials, we let it fall through to the 401 response
+        console.error('Admin DB login error/fallback:', error.message);
+    }
+
+    res.status(401).json({ success: false, error: 'Invalid credentials' });
 });
 
 // Middleware import handling
@@ -133,6 +149,21 @@ router.post('/claims/:id/process', checkAdmin, async (req, res) => {
     } catch (error) {
         console.error('Error processing claim:', error);
         res.status(500).json({ error: 'Failed to process claim' });
+    }
+});
+
+// Delete Claim
+router.delete('/claims/:id', checkAdmin, async (req, res) => {
+    try {
+        const { pool } = require('../db/db');
+        const result = await pool.query('DELETE FROM claims WHERE id = $1 RETURNING *', [req.params.id]);
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Claim not found' });
+        }
+        res.json({ success: true, message: 'Claim deleted successfully' });
+    } catch (error) {
+        console.error('Error deleting claim:', error);
+        res.status(500).json({ error: 'Failed to delete claim' });
     }
 });
 

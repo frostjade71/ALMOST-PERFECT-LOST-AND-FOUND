@@ -28,7 +28,13 @@ const mapDbRowToItem = (row) => {
         description: row.description,
         category: row.category,
         location: { name: row.location }, // DB has string, Frontend expects object
-        dateReported: row.date_reported || (items_type === 'lost' ? row.date_lost : row.date_found),
+        dateReported: (() => {
+            const rawDate = row.date_reported || (items_type === 'lost' ? row.date_lost : row.date_found) || row.created_at;
+            if (!rawDate) return new Date().toISOString();
+            // PostgreSQL DATE type returns JS Date objects - convert to ISO string
+            if (rawDate instanceof Date) return rawDate.toISOString();
+            return rawDate;
+        })(),
         imageUrl: (() => {
             if (!row.image_path) return null;
             // If it's already a full URL (Supabase), return as-is
@@ -41,12 +47,12 @@ const mapDbRowToItem = (row) => {
         status: row.status || 'active',
         tags: row.tags ? (typeof row.tags === 'string' ? JSON.parse(row.tags || '[]') : row.tags) : [],
         contactInfo: {
-            name: 'User ' + row.user_id,
+            name: row.contact_email ? row.contact_email.split('@')[0] : row.user_id || 'Anonymous',
             email: row.contact_email || 'user' + row.user_id + '@example.com'
         },
         qrCode: row.qr_code || null,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at
+        createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+        updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at
     };
 };
 
@@ -101,7 +107,7 @@ router.post('/lost', upload.single('image'), async (req, res) => {
         });
     }
 
-    const sql = `INSERT INTO lost_items (user_id, title, description, category, location, date_lost, image_path, tags, embedding, detection_label, confidence_score, contact_email, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`;
+    const sql = `INSERT INTO lost_items (user_id, title, description, category, location, date_lost, image_path, tags, embedding, detection_label, confidence_score, contact_email, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`;
     const params = [
         finalUserId,
         title,
@@ -120,27 +126,40 @@ router.post('/lost', upload.single('image'), async (req, res) => {
 
     console.log('Creating lost item with params:', { user_id, title, category, location, has_image: !!image_path });
 
-    db.run(sql, params, async function (err) {
+    db.get(sql, params, async function (err, insertedRow) {
         if (err) {
             console.error('Database error creating lost item:', err);
             return res.status(500).json({ error: err.message });
         }
-        const newId = this.lastID;
+
+        if (!insertedRow) {
+            console.error('Item not found after creation');
+            return res.status(500).json({ error: 'Item created but could not retrieve returning data' });
+        }
+
+        const newId = insertedRow.id;
         console.log('Lost item created with ID:', newId);
 
+        // Map it immediately so we can respond quickly, add 'type' which is expected by mapDbRowToItem
+        insertedRow.type = 'lost';
+        const createdItem = mapDbRowToItem(insertedRow);
+
+        // Perform parallel tasks asynchronously without blocking the response!
         // Generate QR code
-        const { generateQRCode } = require('../utils/qrcode');
-        const itemId = `lost_${newId}`;
-        try {
-            const qrCode = await generateQRCode(itemId);
-            if (qrCode) {
-                db.run(`UPDATE lost_items SET qr_code = ? WHERE id = ?`, [qrCode, newId], (updateErr) => {
-                    if (updateErr) console.error('Failed to save QR code:', updateErr);
-                });
+        setTimeout(async () => {
+            const { generateQRCode } = require('../utils/qrcode');
+            const itemId = `lost_${newId}`;
+            try {
+                const qrCode = await generateQRCode(itemId);
+                if (qrCode) {
+                    db.run(`UPDATE lost_items SET qr_code = ? WHERE id = ?`, [qrCode, newId], (updateErr) => {
+                        if (updateErr) console.error('Failed to save QR code:', updateErr);
+                    });
+                }
+            } catch (qrErr) {
+                console.error('Error generating QR code:', qrErr);
             }
-        } catch (qrErr) {
-            console.error('Error generating QR code:', qrErr);
-        }
+        }, 0);
 
         // AUTO-LEARNING: Create feedback if AI detection differs from user category
         if (detection_label && category && detection_label.toLowerCase() !== category.toLowerCase()) {
@@ -163,77 +182,62 @@ router.post('/lost', upload.single('image'), async (req, res) => {
             });
         }
 
-        db.get(`SELECT *, 'lost' as type FROM lost_items WHERE id = ?`, [newId], async (err, row) => {
-            if (err) {
-                console.error('Error retrieving created item:', err);
-                return res.status(500).json({ error: 'Failed to retrieve created item' });
-            }
+        // Find potential matches in found items
+        try {
+            const newIdStr = `lost_${newId}`;
+            console.log(`[MATCHING] ITEM CREATED: ${newIdStr}`);
+            const matches = await matchingService.findPotentialMatches(insertedRow, 'lost', 0.3);
 
-            if (!row) {
-                console.error('Item not found after creation:', newId);
-                return res.status(500).json({ error: 'Item created but not found' });
-            }
-
-            console.log('Retrieved created item:', newId);
-            const createdItem = mapDbRowToItem(row);
-
-            // Find potential matches in found items
-            try {
-                const newIdStr = `lost_${newId}`;
-                console.log(`[MATCHING] ITEM CREATED: ${newIdStr}`);
-                const matches = await matchingService.findPotentialMatches(row, 'lost', 0.3);
-
-                if (matches.length > 0) {
-                    console.log(`[MATCHING] Processing ${matches.length} matches for new item ${newIdStr}`);
-                    for (const match of matches) {
-                        try {
-                            // Notify reporter
-                            await notificationService.createMatchNotification(
-                                row.user_id,
-                                { id: createdItem.id, type: 'lost', title: row.title },
-                                match
-                            );
-                            // Notify finder
-                            await notificationService.createMatchNotification(
-                                match.item.userId,
-                                {
-                                    id: match.item.id,
-                                    type: 'found',
-                                    title: match.item.title,
-                                    contact_email: match.item.contact_email
-                                },
-                                {
-                                    ...match,
-                                    item: {
-                                        id: createdItem.id,
-                                        title: row.title,
-                                        description: row.description,
-                                        category: row.category,
-                                        location: row.location,
-                                        dateReported: row.date_lost,
-                                        imageUrl: createdItem.imageUrl,
-                                        userId: row.user_id,
-                                        contactInfo: { email: row.contact_email }
-                                    }
+            if (matches.length > 0) {
+                console.log(`[MATCHING] Processing ${matches.length} matches for new item ${newIdStr}`);
+                for (const match of matches) {
+                    try {
+                        // Notify reporter
+                        await notificationService.createMatchNotification(
+                            insertedRow.user_id,
+                            { id: createdItem.id, type: 'lost', title: insertedRow.title },
+                            match
+                        );
+                        // Notify finder
+                        await notificationService.createMatchNotification(
+                            match.item.userId,
+                            {
+                                id: match.item.id,
+                                type: 'found',
+                                title: match.item.title,
+                                contact_email: match.item.contact_email
+                            },
+                            {
+                                ...match,
+                                item: {
+                                    id: createdItem.id,
+                                    title: insertedRow.title,
+                                    description: insertedRow.description,
+                                    category: insertedRow.category,
+                                    location: insertedRow.location,
+                                    dateReported: insertedRow.date_lost,
+                                    imageUrl: createdItem.imageUrl,
+                                    userId: insertedRow.user_id,
+                                    contactInfo: { email: insertedRow.contact_email }
                                 }
-                            );
-                        } catch (notifError) {
-                            console.error(`[MATCHING] FAILED to notify for match ${match.item.id}:`, notifError);
-                        }
+                            }
+                        );
+                    } catch (notifError) {
+                        console.error(`[MATCHING] FAILED to notify for match ${match.item.id}:`, notifError);
                     }
                 }
-
-                res.status(201).json({
-                    ...createdItem,
-                    matchCount: matches.length,
-                    hasMatches: matches.length > 0,
-                    matches: matches
-                });
-            } catch (matchError) {
-                console.error('[MATCHING] CRITICAL ERROR:', matchError);
-                res.status(201).json(createdItem);
             }
-        });
+
+            res.status(201).json({
+                ...createdItem,
+                matchCount: matches.length,
+                hasMatches: matches.length > 0,
+                matches: matches
+            });
+        } catch (matchError) {
+            console.error('[MATCHING] CRITICAL ERROR:', matchError);
+            res.status(201).json(createdItem);
+        }
     });
 });
 
@@ -273,7 +277,7 @@ router.post('/found', upload.single('image'), async (req, res) => {
         });
     }
 
-    const sql = `INSERT INTO found_items (user_id, title, description, category, location, date_found, image_path, tags, embedding, detection_label, confidence_score, contact_email, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`;
+    const sql = `INSERT INTO found_items (user_id, title, description, category, location, date_found, image_path, tags, embedding, detection_label, confidence_score, contact_email, contact_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`;
     const params = [
         finalUserId,
         title,
@@ -290,22 +294,35 @@ router.post('/found', upload.single('image'), async (req, res) => {
         contact_phone
     ];
 
-    db.run(sql, params, async function (err) {
+    db.get(sql, params, async function (err, insertedRow) {
         if (err) {
             return res.status(500).json({ error: err.message });
         }
-        const newId = this.lastID;
 
-        // Generate QR code
-        const { generateQRCode } = require('../utils/qrcode');
-        const itemId = `found_${newId}`;
-        const qrCode = await generateQRCode(itemId);
-
-        if (qrCode) {
-            db.run(`UPDATE found_items SET qr_code = ? WHERE id = ?`, [qrCode, newId], (updateErr) => {
-                if (updateErr) console.error('Failed to save QR code:', updateErr);
-            });
+        if (!insertedRow) {
+            console.error('Item not found after creation (found)');
+            return res.status(500).json({ error: 'Item created but could not retrieve returning data' });
         }
+
+        const newId = insertedRow.id;
+
+        // Map it immediately so we can respond quickly, add 'type' which is expected by mapDbRowToItem
+        insertedRow.type = 'found';
+        const createdItem = mapDbRowToItem(insertedRow);
+
+        // Perform parallel tasks asynchronously without blocking the response!
+        // Generate QR code
+        setTimeout(async () => {
+            const { generateQRCode } = require('../utils/qrcode');
+            const itemId = `found_${newId}`;
+            const qrCode = await generateQRCode(itemId);
+
+            if (qrCode) {
+                db.run(`UPDATE found_items SET qr_code = ? WHERE id = ?`, [qrCode, newId], (updateErr) => {
+                    if (updateErr) console.error('Failed to save QR code:', updateErr);
+                });
+            }
+        }, 0);
 
         // AUTO-LEARNING: Create feedback if AI detection differs from user category
         if (detection_label && category && detection_label.toLowerCase() !== category.toLowerCase()) {
@@ -336,68 +353,70 @@ router.post('/found', upload.single('image'), async (req, res) => {
             });
         }
 
-        db.get(`SELECT *, 'found' as type FROM found_items WHERE id = ?`, [newId], async (err, row) => {
-            if (err) return res.status(500).json({ error: 'Failed to retrieve created item' });
+        // Award points
+        if (user_id && user_id !== 'guest') {
+            db.run(`UPDATE users SET points = COALESCE(points, 0) + 1 WHERE user_id = ?`, [user_id], (pointErr) => {
+                if (pointErr) console.error('Failed to award points to user:', pointErr);
+                else console.log(`1 point awarded to ${user_id}`);
+            });
+        }
 
-            const createdItem = mapDbRowToItem(row);
+        // Find matches
+        try {
+            const newIdStr = `found_${newId}`;
+            console.log(`[MATCHING] ITEM CREATED: ${newIdStr}`);
+            const matches = await matchingService.findPotentialMatches(insertedRow, 'found', 0.3);
 
-            // Find matches
-            try {
-                const newIdStr = `found_${newId}`;
-                console.log(`[MATCHING] ITEM CREATED: ${newIdStr}`);
-                const matches = await matchingService.findPotentialMatches(row, 'found', 0.3);
-
-                if (matches.length > 0) {
-                    console.log(`[MATCHING] Processing ${matches.length} matches for new item ${newIdStr}`);
-                    for (const match of matches) {
-                        try {
-                            // Notify finder
-                            await notificationService.createMatchNotification(
-                                row.user_id,
-                                { id: createdItem.id, type: 'found', title: row.title },
-                                match
-                            );
-                            // Notify loser
-                            await notificationService.createMatchNotification(
-                                match.item.userId,
-                                {
-                                    id: match.item.id,
-                                    type: 'lost',
-                                    title: match.item.title,
-                                    contact_email: match.item.contact_email
-                                },
-                                {
-                                    ...match,
-                                    item: {
-                                        id: createdItem.id,
-                                        title: row.title,
-                                        description: row.description,
-                                        category: row.category,
-                                        location: row.location,
-                                        dateReported: row.date_found,
-                                        imageUrl: createdItem.imageUrl,
-                                        userId: row.user_id,
-                                        contactInfo: { email: row.contact_email }
-                                    }
+            if (matches.length > 0) {
+                console.log(`[MATCHING] Processing ${matches.length} matches for new item ${newIdStr}`);
+                for (const match of matches) {
+                    try {
+                        // Notify finder
+                        await notificationService.createMatchNotification(
+                            insertedRow.user_id,
+                            { id: createdItem.id, type: 'found', title: insertedRow.title },
+                            match
+                        );
+                        // Notify loser
+                        await notificationService.createMatchNotification(
+                            match.item.userId,
+                            {
+                                id: match.item.id,
+                                type: 'lost',
+                                title: match.item.title,
+                                contact_email: match.item.contact_email
+                            },
+                            {
+                                ...match,
+                                item: {
+                                    id: createdItem.id,
+                                    title: insertedRow.title,
+                                    description: insertedRow.description,
+                                    category: insertedRow.category,
+                                    location: insertedRow.location,
+                                    dateReported: insertedRow.date_found,
+                                    imageUrl: createdItem.imageUrl,
+                                    userId: insertedRow.user_id,
+                                    contactInfo: { email: insertedRow.contact_email }
                                 }
-                            );
-                        } catch (notifError) {
-                            console.error(`[MATCHING] FAILED to notify for match ${match.item.id}:`, notifError);
-                        }
+                            }
+                        );
+                    } catch (notifError) {
+                        console.error(`[MATCHING] FAILED to notify for match ${match.item.id}:`, notifError);
                     }
                 }
-
-                res.status(201).json({
-                    ...createdItem,
-                    matchCount: matches.length,
-                    hasMatches: matches.length > 0,
-                    matches: matches
-                });
-            } catch (matchError) {
-                console.error('[MATCHING] CRITICAL ERROR:', matchError);
-                res.status(201).json(createdItem);
             }
-        });
+
+            res.status(201).json({
+                ...createdItem,
+                matchCount: matches.length,
+                hasMatches: matches.length > 0,
+                matches: matches
+            });
+        } catch (matchError) {
+            console.error('[MATCHING] CRITICAL ERROR:', matchError);
+            res.status(201).json(createdItem);
+        }
     });
 });
 
@@ -581,10 +600,16 @@ router.delete('/:id', async (req, res) => {
 
     try {
         // Delete related rows first to avoid FK constraint errors
-        await db.query(`DELETE FROM ai_feedback WHERE item_id = $1`, [dbId]);
-        await db.query(`DELETE FROM matches WHERE lost_item_id = $1 OR found_item_id = $1`, [dbId]);
-        await db.query(`DELETE FROM notifications WHERE item_id = $1`, [dbId]);
-        await db.query(`DELETE FROM claims WHERE lost_item_id = $1 OR found_item_id = $1`, [dbId]);
+        // Each wrapped in try/catch so missing tables don't block the delete
+        const safeDelete = async (sql, params) => {
+            try { await db.query(sql, params); } catch (e) { console.warn('Safe delete skipped:', e.message); }
+        };
+
+        await safeDelete(`DELETE FROM ai_feedback WHERE item_id = $1`, [dbId]);
+        await safeDelete(`DELETE FROM notifications WHERE related_item_id = $1`, [id]);
+        await safeDelete(`DELETE FROM claims WHERE lost_item_id = $1 OR found_item_id = $1`, [dbId]);
+        // matches table may not exist in all deployments
+        await safeDelete(`DELETE FROM matches WHERE lost_item_id = $1 OR found_item_id = $1`, [dbId]);
 
         // Now delete the item itself
         const result = await db.query(`DELETE FROM ${table} WHERE id = $1`, [dbId]);
